@@ -8,8 +8,6 @@ This GitHub repository is a mirror of [git.drupalcode.org/project/vidyard](https
 
 ## Local development (Lando)
 
-Aaron maintains the official [`@lando/drupal`](https://github.com/lando/drupal) plugin. This repo is the **contrib module**, not a site — do not commit `vendor/` or a Drupal tree.
-
 Lando uses `recipe: drupal11` (PHP 8.3) and generates a gitignored test site under `.dev/`. Composer path-installs this module at `web/modules/contrib/vidyard`.
 
 ```bash

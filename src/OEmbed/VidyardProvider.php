@@ -8,10 +8,11 @@ use Drupal\media\OEmbed\ProviderRepositoryInterface;
 /**
  * Decorates the oEmbed provider repository to ensure Vidyard is available.
  *
- * oembed.com already ships an official Vidyard provider that points at the
- * v1.1 / v4 endpoint. This decorator leaves that entry alone when present and
- * only injects a fallback definition when the remote registry is missing
- * Vidyard (offline, stale cache, or an older providers.json).
+ * The oembed.com registry already ships an official Vidyard provider that
+ * points at the v1.1 / v4 endpoint. This decorator leaves that entry alone
+ * when present and only injects a fallback definition when the remote
+ * registry is missing Vidyard (offline, stale cache, or an older
+ * providers.json).
  *
  * Implemented by composition so core ProviderRepository constructor changes
  * cannot fatal this module.

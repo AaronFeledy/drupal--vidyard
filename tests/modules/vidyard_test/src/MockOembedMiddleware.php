@@ -2,6 +2,7 @@
 
 namespace Drupal\vidyard_test;
 
+use Drupal\Core\State\StateInterface;
 use GuzzleHttp\Promise\FulfilledPromise;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\RequestInterface;
@@ -15,6 +16,16 @@ class MockOembedMiddleware {
    * Distinctive official provider URL used to detect shadowing.
    */
   public const OFFICIAL_PROVIDER_URL = 'https://www.vidyard.com/';
+
+  /**
+   * Constructs a MockOembedMiddleware.
+   *
+   * @param \Drupal\Core\State\StateInterface $state
+   *   The state service.
+   */
+  public function __construct(
+    protected StateInterface $state,
+  ) {}
 
   /**
    * Returns a Guzzle middleware callable.
@@ -51,7 +62,7 @@ class MockOembedMiddleware {
    * Builds a providers.json payload.
    *
    * @return array<int, array<string, mixed>>
-   *   oembed.com-style provider list.
+   *   An oembed.com-style provider list.
    */
   protected function providersJson(): array {
     $providers = [
@@ -68,8 +79,7 @@ class MockOembedMiddleware {
       ],
     ];
 
-    $include_official = \Drupal::state()->get('vidyard_test.include_official_vidyard', TRUE);
-    if ($include_official) {
+    if ($this->state->get('vidyard_test.include_official_vidyard', TRUE)) {
       $providers[] = [
         'provider_name' => 'Vidyard',
         'provider_url' => self::OFFICIAL_PROVIDER_URL,
@@ -98,7 +108,7 @@ class MockOembedMiddleware {
    *   The oEmbed request URI.
    *
    * @return array<string, mixed>
-   *   oEmbed 1.0 video payload.
+   *   An oEmbed 1.0 video payload.
    */
   protected function oembedJson(string $uri): array {
     $query = [];

@@ -9,7 +9,8 @@ use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 /**
  * Exercises Remote Video allow-list, formatter settings, and the v4 view alter.
  *
- * oEmbed HTTP is mocked by vidyard_test so this never calls api.vidyard.com.
+ * The oEmbed HTTP layer is mocked by vidyard_test so this never calls
+ * api.vidyard.com.
  *
  * @group vidyard
  */

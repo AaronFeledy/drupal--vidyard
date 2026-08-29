@@ -2,6 +2,7 @@
 
 namespace Drupal\vidyard\OEmbed;
 
+use Drupal\Component\Utility\UrlHelper;
 use Drupal\media\OEmbed\Resource;
 use Drupal\media\OEmbed\ResourceFetcherInterface;
 use Drupal\vidyard\VidyardUuid;
@@ -34,7 +35,7 @@ class VidyardResourceFetcher implements ResourceFetcherInterface {
    * {@inheritdoc}
    */
   public function fetchResource($url) {
-    $resource = $this->inner->fetchResource($url);
+    $resource = $this->inner->fetchResource(self::ensureJsonFormat($url));
 
     if ($resource->getThumbnailUrl()) {
       return $resource;
@@ -88,6 +89,57 @@ class VidyardResourceFetcher implements ResourceFetcherInterface {
       Resource::TYPE_RICH => Resource::rich(...$arguments),
       default => $resource,
     };
+  }
+
+  /**
+   * Adds format=json to a parsed Vidyard oEmbed resource URL.
+   *
+   * Vidyard's v1.1 endpoint has no {format} token, so core Endpoint never
+   * appends a format. Without format=json the API returns HTTP 406.
+   *
+   * @param array $parsed_url
+   *   A parsed URL from UrlHelper::parse() or hook_oembed_resource_url_alter().
+   */
+  public static function alterResourceUrl(array &$parsed_url): void {
+    $path = $parsed_url['path'] ?? '';
+    if (!self::isVidyardOembedEndpoint($path)) {
+      return;
+    }
+    if (empty($parsed_url['query']['format'])) {
+      $parsed_url['query']['format'] = 'json';
+    }
+  }
+
+  /**
+   * Ensures a Vidyard oEmbed URL includes format=json.
+   *
+   * @param string $url
+   *   A resource URL, possibly already containing query parameters.
+   *
+   * @return string
+   *   The URL with format=json when this is a Vidyard oEmbed endpoint.
+   */
+  public static function ensureJsonFormat($url): string {
+    if (!is_string($url) || !self::isVidyardOembedEndpoint($url)) {
+      return $url;
+    }
+    $parsed = UrlHelper::parse($url);
+    self::alterResourceUrl($parsed);
+    $query = UrlHelper::buildQuery($parsed['query'] ?? []);
+    return $parsed['path'] . ($query !== '' ? '?' . $query : '');
+  }
+
+  /**
+   * Whether $url is Vidyard's dashboard oEmbed endpoint.
+   *
+   * @param string $url
+   *   A full URL or UrlHelper path (scheme + host + path).
+   *
+   * @return bool
+   *   TRUE if this is api.vidyard.com …/oembed.
+   */
+  protected static function isVidyardOembedEndpoint(string $url): bool {
+    return (bool) preg_match('#(?:^|://)api\.vidyard\.com/.+oembed#i', $url);
   }
 
   /**

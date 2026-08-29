@@ -134,6 +134,29 @@ class VidyardMediaTest extends BrowserTestBase {
   }
 
   /**
+   * A site builder can save a Vidyard URL through the media add form.
+   */
+  public function testCreateMediaViaUi(): void {
+    $media_type = $this->createMediaType('vidyard', [
+      'id' => 'vidyard_create',
+      'label' => 'Vidyard create',
+    ]);
+    $field_name = $media_type->getSource()->getSourceFieldDefinition($media_type)->getName();
+
+    $this->drupalGet('/media/add/vidyard_create');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->submitForm([
+      $field_name . '[0][value]' => 'https://play.vidyard.com/abc123XYZ',
+    ], 'Save');
+    $this->assertSession()->pageTextNotContains('does not represent a valid oEmbed resource');
+    $this->assertSession()->pageTextNotContains('Could not retrieve the oEmbed resource');
+    $saved = $this->container->get('entity_type.manager')->getStorage('media')->loadByProperties([
+      'bundle' => 'vidyard_create',
+    ]);
+    $this->assertCount(1, $saved);
+  }
+
+  /**
    * The v4 view alter emits the player img even when oEmbed is not an iframe.
    */
   public function testViewAlterDoesNotFatal(): void {

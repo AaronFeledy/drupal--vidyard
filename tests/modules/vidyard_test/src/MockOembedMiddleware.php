@@ -42,6 +42,16 @@ class MockOembedMiddleware {
         }
 
         if (str_contains($uri, 'api.vidyard.com') && str_contains($uri, 'oembed')) {
+          $query = [];
+          parse_str((string) parse_url($uri, PHP_URL_QUERY), $query);
+          // Mirror production: v1.1 returns 406 unless format=json is present.
+          if (($query['format'] ?? '') !== 'json') {
+            return new FulfilledPromise(new Response(406, [
+              'Content-Type' => 'application/json',
+            ], json_encode([
+              'error' => 'Invalid content-type. oEmbed only supports JSON, XML.',
+            ])));
+          }
           return new FulfilledPromise(new Response(200, [
             'Content-Type' => 'application/json',
           ], json_encode($this->oembedJson($uri))));

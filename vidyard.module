@@ -13,6 +13,8 @@ use Drupal\Core\Field\FieldItemInterface;
 use Drupal\Core\Field\FormatterInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\media\OEmbed\Provider;
+use Drupal\vidyard\OEmbed\VidyardResourceFetcher;
 use Drupal\vidyard\VidyardUuid;
 
 /**
@@ -29,6 +31,21 @@ function vidyard_help($route_name, RouteMatchInterface $route_match) {
 
     default:
   }
+}
+
+/**
+ * Implements hook_oembed_resource_url_alter().
+ *
+ * Official oembed.com lists Vidyard at
+ * https://api.vidyard.com/dashboard/v1.1/oembed with no {format} placeholder.
+ * Core only substitutes a literal {format} token, so the resolved URL 406s
+ * unless format=json is appended.
+ */
+function vidyard_oembed_resource_url_alter(array &$parsed_url, Provider $provider) {
+  if ($provider->getName() !== 'Vidyard') {
+    return;
+  }
+  VidyardResourceFetcher::alterResourceUrl($parsed_url);
 }
 
 /**

@@ -26,7 +26,11 @@ class VidyardResourceFetcherTest extends UnitTestCase {
     $inner = $this->createMock(ResourceFetcherInterface::class);
     $inner->expects($this->once())
       ->method('fetchResource')
-      ->with($this->oembedUrl())
+      ->with($this->callback(function ($url) {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        return ($query['format'] ?? '') === 'json'
+          && str_contains($url, 'api.vidyard.com');
+      }))
       ->willReturn($inner_resource);
 
     $fetcher = new VidyardResourceFetcher($inner);
@@ -95,10 +99,38 @@ class VidyardResourceFetcherTest extends UnitTestCase {
   }
 
   /**
-   * Sample v1.1 oEmbed resource URL.
+   * Sample v1.1 oEmbed resource URL without format=json.
    */
   protected function oembedUrl(): string {
     return 'https://api.vidyard.com/dashboard/v1.1/oembed?url=https://play.vidyard.com/abc123XYZ';
+  }
+
+  /**
+   * @covers ::ensureJsonFormat
+   */
+  public function testEnsureJsonFormatAppendsJson(): void {
+    $out = VidyardResourceFetcher::ensureJsonFormat($this->oembedUrl());
+    parse_str((string) parse_url($out, PHP_URL_QUERY), $query);
+    $this->assertSame('json', $query['format'] ?? NULL);
+    $this->assertSame('https://play.vidyard.com/abc123XYZ', $query['url'] ?? NULL);
+  }
+
+  /**
+   * @covers ::ensureJsonFormat
+   */
+  public function testEnsureJsonFormatLeavesExistingFormat(): void {
+    $xml = $this->oembedUrl() . '&format=xml';
+    $out = VidyardResourceFetcher::ensureJsonFormat($xml);
+    parse_str((string) parse_url($out, PHP_URL_QUERY), $query);
+    $this->assertSame('xml', $query['format'] ?? NULL);
+  }
+
+  /**
+   * @covers ::ensureJsonFormat
+   */
+  public function testEnsureJsonFormatIgnoresNonVidyardUrls(): void {
+    $youtube = 'https://www.youtube.com/oembed?url=https://youtu.be/dQw4w9WgXcQ';
+    $this->assertSame($youtube, VidyardResourceFetcher::ensureJsonFormat($youtube));
   }
 
 }

@@ -5,6 +5,7 @@ namespace Drupal\Tests\vidyard\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\OEmbed\ProviderRepositoryInterface;
 use Drupal\media\OEmbed\ResourceFetcherInterface;
+use Drupal\media\OEmbed\UrlResolverInterface;
 use Drupal\vidyard\OEmbed\VidyardProvider;
 use Drupal\vidyard\OEmbed\VidyardResourceFetcher;
 use Drupal\vidyard_test\MockOembedMiddleware;
@@ -88,6 +89,37 @@ class OEmbedDecoratorTest extends KernelTestBase {
     $provider = $this->container->get('media.oembed.provider_repository')->get('Vidyard');
     $this->assertSame('https://vidyard.com', $provider->getUrl());
     $this->assertSame(VidyardProvider::FALLBACK_ENDPOINT, $provider->getEndpoints()[0]->getUrl());
+  }
+
+  /**
+   * Resolved Vidyard resource URLs include format=json (avoids API 406).
+   */
+  public function testResolvedResourceUrlIncludesFormatJson(): void {
+    $this->setOfficialProviderInRegistry(TRUE);
+    $resolver = $this->container->get('media.oembed.url_resolver');
+    $this->assertInstanceOf(UrlResolverInterface::class, $resolver);
+
+    $urls = [
+      'https://play.vidyard.com/abc123XYZ',
+      'https://embed.vidyard.com/share/abc123XYZ',
+      'https://share.vidyard.com/watch/abc123XYZ',
+      'https://acme.hubs.vidyard.com/watch/abc123XYZ',
+    ];
+    foreach ($urls as $url) {
+      $resource_url = $resolver->getResourceUrl($url);
+      $this->assertStringContainsString('api.vidyard.com', $resource_url, $url);
+      $this->assertStringContainsString('format=json', $resource_url, $url);
+    }
+  }
+
+  /**
+   * Fallback provider resolution also appends format=json.
+   */
+  public function testFallbackResolvedResourceUrlIncludesFormatJson(): void {
+    $this->setOfficialProviderInRegistry(FALSE);
+    $resource_url = $this->container->get('media.oembed.url_resolver')
+      ->getResourceUrl('https://play.vidyard.com/abc123XYZ');
+    $this->assertStringContainsString('format=json', $resource_url);
   }
 
   /**

@@ -1,0 +1,7 @@
+field.formatter.third_party.vidyard:
+  type: mapping
+  label: 'Vidyard formatter settings'
+  mapping:
+    vidyard_responsive:
+      type: boolean
+      label: 'Use responsive embed code for Vidyard videos'

@@ -17,6 +17,7 @@ use Drupal\media\Plugin\media\Source\OEmbed;
  * )
  */
 class Vidyard extends OEmbed {
-  // No need for anything in here; the base plugin can take care of typical interactions
-  // with external oEmbed services.
+
+  // The OEmbed base plugin handles provider lookup and resource fetching.
+
 }

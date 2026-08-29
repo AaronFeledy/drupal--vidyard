@@ -1,0 +1,9 @@
+name: 'Vidyard test'
+type: module
+description: 'Mocks oEmbed HTTP so Vidyard tests never hit api.vidyard.com or oembed.com.'
+package: Testing
+core_version_requirement: ^10.4 || ^11
+hidden: true
+dependencies:
+  - drupal:media
+  - vidyard:vidyard

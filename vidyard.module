@@ -7,10 +7,11 @@
 
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityInterface;
-use Drupal\Core\Field\FormatterInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FormatterInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\vidyard\VidyardUuid;
 
 /**
  * Implements hook_help().
@@ -33,14 +34,16 @@ function vidyard_help($route_name, RouteMatchInterface $route_match) {
  */
 function vidyard_media_source_info_alter(array &$sources) {
   // Add Vidyard as an available provider for the Remote Video media source.
-  $sources['oembed:video']['providers'][] = "Vidyard";
+  if (!in_array('Vidyard', $sources['oembed:video']['providers'] ?? [], TRUE)) {
+    $sources['oembed:video']['providers'][] = 'Vidyard';
+  }
 }
 
 /**
  * Implements hook_field_formatter_third_party_settings_form().
  */
 function vidyard_field_formatter_third_party_settings_form(FormatterInterface $plugin, FieldDefinitionInterface $field_definition, $view_mode, $form, FormStateInterface $form_state) {
-  $element = array();
+  $element = [];
 
   // Add a setting to enable Vidyard's responsive embed code to the oEmbed field
   // display formatter options form. This option is provided because Vidyard's
@@ -125,8 +128,5 @@ function vidyard_media_view_alter(array &$build, EntityInterface $entity, Entity
  *   Returns a string containing the video id or FALSE if and ID is not found.
  */
 function vidyard_get_id($url) {
-  $reg = "/(http(s?):)?\/\/(?:[a-zA-Z0-9]+\.)?[a-zA-Z0-9]+\.vidyard.com\/(?:share|watch)?(\/)?(?<id>[a-zA-Z0-9_-]+)/";
-  preg_match($reg, $url, $matches);
-
-  return isset($matches['id']) ? $matches['id'] : FALSE;
+  return VidyardUuid::fromUrl($url) ?? FALSE;
 }

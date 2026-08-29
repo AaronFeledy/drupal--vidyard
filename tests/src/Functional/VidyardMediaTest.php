@@ -1,0 +1,151 @@
+<?php
+
+namespace Drupal\Tests\vidyard\Functional;
+
+use Drupal\media\Entity\Media;
+use Drupal\Tests\BrowserTestBase;
+use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+
+/**
+ * Exercises Remote Video allow-list, formatter settings, and the v4 view alter.
+ *
+ * oEmbed HTTP is mocked by vidyard_test so this never calls api.vidyard.com.
+ *
+ * @group vidyard
+ */
+class VidyardMediaTest extends BrowserTestBase {
+
+  use MediaTypeCreationTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $defaultTheme = 'stark';
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'field_ui',
+    'media',
+    'vidyard',
+    'vidyard_test',
+  ];
+
+  /**
+   * An administrator who can manage media types and displays.
+   *
+   * @var \Drupal\user\UserInterface
+   */
+  protected $adminUser;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->config('media.settings')->set('standalone_url', TRUE)->save();
+    $this->adminUser = $this->drupalCreateUser([
+      'access administration pages',
+      'access media overview',
+      'administer media',
+      'administer media display',
+      'administer media types',
+      'view media',
+    ]);
+    $this->drupalLogin($this->adminUser);
+  }
+
+  /**
+   * Vidyard is on the Remote Video allow-list and has a dedicated source.
+   */
+  public function testRemoteVideoAllowList(): void {
+    $definition = $this->container->get('plugin.manager.media.source')->getDefinition('oembed:video');
+    $this->assertContains('Vidyard', $definition['providers']);
+
+    $this->drupalGet('/admin/structure/media/add');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('Vidyard video');
+
+    $this->createMediaType('oembed:video', [
+      'id' => 'remote_video',
+      'label' => 'Remote video',
+    ]);
+    $this->drupalGet('/admin/structure/media/manage/remote_video');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('Vidyard');
+  }
+
+  /**
+   * The oEmbed formatter exposes the vidyard_responsive third-party setting.
+   */
+  public function testFormatterThirdPartySetting(): void {
+    $media_type = $this->createMediaType('vidyard', [
+      'id' => 'vidyard_video',
+      'label' => 'Vidyard video',
+    ]);
+    $field_name = $media_type->getSource()->getSourceFieldDefinition($media_type)->getName();
+
+    $this->drupalGet('/admin/structure/media/manage/vidyard_video/display');
+    $this->assertSession()->statusCodeEquals(200);
+
+    $edit_button = $field_name . '_settings_edit';
+    if ($this->getSession()->getPage()->findButton($edit_button)) {
+      $this->submitForm([], $edit_button);
+      $this->assertSession()->pageTextContains('Use responsive embed code for Vidyard videos');
+    }
+
+    $display = \Drupal::service('entity_display.repository')
+      ->getViewDisplay('media', 'vidyard_video', 'default');
+    $display->setComponent($field_name, [
+      'type' => 'oembed',
+      'third_party_settings' => [
+        'vidyard' => [
+          'vidyard_responsive' => TRUE,
+        ],
+      ],
+    ]);
+    $display->save();
+
+    $this->drupalGet('/admin/structure/media/manage/vidyard_video/display');
+    $this->assertSession()->pageTextContains('Responsive embed enabled for Vidyard videos.');
+  }
+
+  /**
+   * The v4 iframe-escape view alter does not fatal when rendering a player URL.
+   */
+  public function testViewAlterDoesNotFatal(): void {
+    $media_type = $this->createMediaType('vidyard', [
+      'id' => 'vidyard_player',
+      'label' => 'Vidyard player',
+    ]);
+    $field_name = $media_type->getSource()->getSourceFieldDefinition($media_type)->getName();
+
+    $display = \Drupal::service('entity_display.repository')
+      ->getViewDisplay('media', 'vidyard_player', 'default');
+    $display->setComponent($field_name, [
+      'type' => 'oembed',
+      'label' => 'hidden',
+      'third_party_settings' => [
+        'vidyard' => [
+          'vidyard_responsive' => TRUE,
+        ],
+      ],
+    ]);
+    $display->save();
+
+    $media = Media::create([
+      'bundle' => 'vidyard_player',
+      'name' => 'Nested hubs fixture',
+      $field_name => 'https://acme.hubs.vidyard.com/watch/abc123XYZ',
+    ]);
+    $media->save();
+
+    $this->drupalGet($media->toUrl());
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->elementExists('css', 'img.vidyard-player-embed');
+    $this->assertSession()->elementAttributeContains('css', 'img.vidyard-player-embed', 'data-uuid', 'abc123XYZ');
+    $this->assertSession()->elementAttributeContains('css', 'img.vidyard-player-embed', 'data-v', '4');
+  }
+
+}

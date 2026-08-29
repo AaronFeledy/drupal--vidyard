@@ -1,1 +1,9 @@
-.dev
+# Generated Lando / Composer test site (keep the committed templates).
+.dev/*
+!.dev/composer.json
+!.dev/phpunit.xml.dist
+
+# Local Lando overrides and caches.
+.lando.local.yml
+.lando.local.yml.backup
+.phpunit.cache

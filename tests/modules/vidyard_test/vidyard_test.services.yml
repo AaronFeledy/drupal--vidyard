@@ -1,0 +1,5 @@
+services:
+  vidyard_test.mock_oembed_middleware:
+    class: Drupal\vidyard_test\MockOembedMiddleware
+    tags:
+      - { name: http_client_middleware }

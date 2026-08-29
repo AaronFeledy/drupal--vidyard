@@ -47,6 +47,12 @@ class VidyardMediaTest extends BrowserTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->config('media.settings')->set('standalone_url', TRUE)->save();
+    // parent::setUp() built media entity types and routes while
+    // standalone_url was still FALSE, so canonical is the edit form. Rebuild
+    // so hook_entity_type_alter() can set canonical to /media/{media} and
+    // MediaRouteProvider registers the view route.
+    $this->container->get('entity_type.manager')->clearCachedDefinitions();
+    $this->container->get('router.builder')->rebuild();
     $this->adminUser = $this->drupalCreateUser([
       'access administration pages',
       'access media overview',
@@ -157,8 +163,14 @@ class VidyardMediaTest extends BrowserTestBase {
     ]);
     $media->save();
 
-    $this->drupalGet($media->toUrl());
+    $url = $media->toUrl('canonical');
+    $this->assertSame('entity.media.canonical', $url->getRouteName());
+    $this->assertStringEndsWith('/media/' . $media->id(), $url->toString());
+    $this->assertStringNotContainsString('/edit', $url->toString());
+    $this->drupalGet($url);
+    $this->assertSession()->addressMatches('#/media/' . preg_quote((string) $media->id(), '#') . '$#');
     $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextNotContains('Edit Vidyard player');
     $this->assertSession()->elementExists('css', 'img.vidyard-player-embed');
     $this->assertSession()->elementAttributeContains('css', 'img.vidyard-player-embed', 'data-uuid', 'abc123XYZ');
     $this->assertSession()->elementAttributeContains('css', 'img.vidyard-player-embed', 'data-v', '4');

@@ -142,17 +142,4 @@ class VidyardResourceFetcher implements ResourceFetcherInterface {
     return (bool) preg_match('#(?:^|://)api\.vidyard\.com/.+oembed#i', $url);
   }
 
-  /**
-   * Gets the Vidyard video ID from a video or oEmbed URL.
-   *
-   * @param string $url
-   *   The URL for the Vidyard video, or an oEmbed resource URL.
-   *
-   * @return string|false
-   *   The video id, or FALSE if an ID is not found.
-   */
-  public static function getIdFromUrl($url) {
-    return VidyardUuid::fromUrl($url) ?? FALSE;
-  }
-
 }

@@ -100,7 +100,7 @@ class VidyardMediaTest extends BrowserTestBase {
     $edit_button = $field_name . '_settings_edit';
     if ($this->getSession()->getPage()->findButton($edit_button)) {
       $this->submitForm([], $edit_button);
-      $this->assertSession()->pageTextContains('Use responsive embed code for Vidyard videos');
+      $this->assertSession()->pageTextContains('Use Vidyard v4 player instead of the oEmbed iframe');
     }
 
     $display = \Drupal::service('entity_display.repository')
@@ -128,9 +128,32 @@ class VidyardMediaTest extends BrowserTestBase {
     $this->drupalGet('/admin/structure/media/manage/vidyard_video/display');
     $this->assertSession()->statusCodeEquals(200);
     $content = $this->getSession()->getPage()->getContent();
-    if (str_contains($content, 'Use responsive embed code for Vidyard videos')) {
-      $this->assertSession()->pageTextContains('Responsive embed enabled for Vidyard videos.');
+    if (str_contains($content, 'Use Vidyard v4 player instead of the oEmbed iframe')) {
+      $this->assertSession()->pageTextContains('Vidyard v4 player enabled (replaces oEmbed iframe).');
     }
+  }
+
+  /**
+   * YouTube-only Remote Video does not show the Vidyard v4 checkbox.
+   */
+  public function testFormatterSettingHiddenWithoutVidyardProvider(): void {
+    $media_type = $this->createMediaType('oembed:video', [
+      'id' => 'youtube_only',
+      'label' => 'YouTube only',
+    ]);
+    $config = $media_type->get('source_configuration');
+    $config['providers'] = ['YouTube'];
+    $media_type->set('source_configuration', $config);
+    $media_type->save();
+    $field_name = $media_type->getSource()->getSourceFieldDefinition($media_type)->getName();
+
+    $this->drupalGet('/admin/structure/media/manage/youtube_only/display');
+    $this->assertSession()->statusCodeEquals(200);
+    $edit_button = $field_name . '_settings_edit';
+    if ($this->getSession()->getPage()->findButton($edit_button)) {
+      $this->submitForm([], $edit_button);
+    }
+    $this->assertSession()->pageTextNotContains('Use Vidyard v4 player instead of the oEmbed iframe');
   }
 
   /**

@@ -3,7 +3,6 @@
 namespace Drupal\Tests\vidyard\Unit;
 
 use Drupal\Tests\UnitTestCase;
-use Drupal\vidyard\OEmbed\VidyardResourceFetcher;
 use Drupal\vidyard\VidyardUuid;
 
 /**
@@ -20,16 +19,6 @@ class VidyardUuidTest extends UnitTestCase {
    */
   public function testFromUrl(?string $url, ?string $expected): void {
     $this->assertSame($expected, VidyardUuid::fromUrl($url));
-  }
-
-  /**
-   * Wrappers must stay in lockstep so nested-subdomain URLs work everywhere.
-   *
-   * @covers \Drupal\vidyard\OEmbed\VidyardResourceFetcher::getIdFromUrl
-   * @dataProvider providerUrls
-   */
-  public function testResourceFetcherWrapper(?string $url, ?string $expected): void {
-    $this->assertSame($expected ?? FALSE, VidyardResourceFetcher::getIdFromUrl($url));
   }
 
   /**

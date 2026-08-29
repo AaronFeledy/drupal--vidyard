@@ -22,11 +22,12 @@ use Drupal\vidyard\VidyardUuid;
  */
 function vidyard_help($route_name, RouteMatchInterface $route_match) {
   switch ($route_name) {
-    // Main module help for the Vidyard module.
     case 'help.page.vidyard':
       $output = '';
       $output .= '<h3>' . t('About') . '</h3>';
-      $output .= '<p>' . t('A Media source and oEmbed provider for the Vidyard video platform.') . '</p>';
+      $output .= '<p>' . t('Adds a Vidyard media type and lists Vidyard as a provider on Remote Video so play.vidyard.com and hubs URLs can be stored as media.') . '</p>';
+      $output .= '<h3>' . t('Display') . '</h3>';
+      $output .= '<p>' . t("The core oEmbed iframe formatter still works. On Manage display, the oEmbed formatter can replace that iframe with Vidyard's v4 player placeholder (img.vidyard-player-embed) for Vidyard URLs.") . '</p>';
       return $output;
 
     default:
@@ -64,15 +65,12 @@ function vidyard_media_source_info_alter(array &$sources) {
 function vidyard_field_formatter_third_party_settings_form(FormatterInterface $plugin, FieldDefinitionInterface $field_definition, $view_mode, $form, FormStateInterface $form_state) {
   $element = [];
 
-  // Add a setting to enable Vidyard's responsive embed code to the oEmbed field
-  // display formatter options form. This option is provided because Vidyard's
-  // oEmbed implementation returns their v3 embed code which is not responsive.
-  if ($plugin->getPluginId() == 'oembed') {
-    // @todo Only add this if Vidyard is a provider on this field.
+  if ($plugin->getPluginId() == 'oembed' && vidyard_field_source_includes_vidyard($field_definition)) {
     $element = [
       'vidyard_responsive' => [
         '#type' => 'checkbox',
-        '#title' => t('Use responsive embed code for Vidyard videos'),
+        '#title' => t('Use Vidyard v4 player instead of the oEmbed iframe'),
+        '#description' => t("Replaces the core oEmbed iframe with Vidyard's v4 placeholder image for Vidyard URLs. Leave unchecked to keep the iframe."),
         '#default_value' => $plugin->getThirdPartySetting('vidyard', 'vidyard_responsive'),
       ],
     ];
@@ -84,14 +82,18 @@ function vidyard_field_formatter_third_party_settings_form(FormatterInterface $p
  * Implements hook_field_formatter_settings_summary_alter().
  */
 function vidyard_field_formatter_settings_summary_alter(&$summary, $context) {
-  // Add a line to the oEmbed field formatter settings summary to indicate that
-  // Vidyard's responsive embed code setting is enabled.
+  // Summarize the v4 player setting only when this field can use Vidyard.
   /** @var \Drupal\Core\Field\FormatterInterface $formatter */
   $formatter = $context['formatter'];
-  if ($formatter->getPluginId() == 'oembed') {
-    if ($formatter->getThirdPartySetting('vidyard', 'vidyard_responsive')) {
-      $summary[] = t('Responsive embed enabled for Vidyard videos.');
-    }
+  $field_definition = $context['field_definition'] ?? NULL;
+  if ($formatter->getPluginId() != 'oembed' || !$field_definition instanceof FieldDefinitionInterface) {
+    return;
+  }
+  if (!vidyard_field_source_includes_vidyard($field_definition)) {
+    return;
+  }
+  if ($formatter->getThirdPartySetting('vidyard', 'vidyard_responsive')) {
+    $summary[] = t('Vidyard v4 player enabled (replaces oEmbed iframe).');
   }
 }
 
@@ -177,6 +179,41 @@ function vidyard_v4_player_element($vidyard_id) {
       'data-preload' => 'none',
     ],
   ];
+}
+
+/**
+ * Whether this field's media source lists Vidyard as a provider.
+ *
+ * True for the Vidyard source and for Remote Video when Vidyard is on the
+ * allow-list. Other oEmbed fields (YouTube-only Remote Video, etc.) skip
+ * the v4 checkbox so the iframe formatter is unchanged.
+ *
+ * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+ *   The field being formatted.
+ *
+ * @return bool
+ *   TRUE if Vidyard URLs are valid for this field.
+ */
+function vidyard_field_source_includes_vidyard(FieldDefinitionInterface $field_definition) {
+  if ($field_definition->getTargetEntityTypeId() !== 'media') {
+    return FALSE;
+  }
+  $bundle = $field_definition->getTargetBundle();
+  if (!$bundle) {
+    return FALSE;
+  }
+  $media_type = \Drupal::entityTypeManager()->getStorage('media_type')->load($bundle);
+  if (!$media_type) {
+    return FALSE;
+  }
+  $source = $media_type->getSource();
+  if ($source->getPluginId() === 'vidyard') {
+    return TRUE;
+  }
+  if (method_exists($source, 'getProviders')) {
+    return in_array('Vidyard', $source->getProviders(), TRUE);
+  }
+  return FALSE;
 }
 
 /**

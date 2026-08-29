@@ -41,7 +41,7 @@ class OEmbedDecoratorTest extends KernelTestBase {
   }
 
   /**
-   * Decorated services must instantiate (no ResourceFetcher ArgumentCountError).
+   * Decorators construct without a ResourceFetcher ArgumentCountError.
    */
   public function testDecoratedServicesConstruct(): void {
     $fetcher = $this->container->get('media.oembed.resource_fetcher');

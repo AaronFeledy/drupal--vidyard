@@ -141,7 +141,9 @@ class MockOembedMiddleware {
    * Returns a 1x1 JPEG so thumbnail downloads do not hit the network.
    */
   protected function tinyJpeg(): string {
-    return (string) base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAABAAEDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKpgA//Z', TRUE);
+    $path = dirname(__DIR__) . '/fixtures/1x1.jpg';
+    $jpeg = file_get_contents($path);
+    return $jpeg !== FALSE ? $jpeg : '';
   }
 
 }

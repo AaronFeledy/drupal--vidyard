@@ -62,7 +62,7 @@ class MediaViewAlterTest extends KernelTestBase {
     $build = [
       '#media' => $media,
       $this->fieldName => [
-        '#lazy_builder' => ['Drupal\media\Controller\OEmbedIframeController:render', []],
+        '#lazy_builder' => ['intval', ['0']],
         '#create_placeholder' => TRUE,
       ],
     ];

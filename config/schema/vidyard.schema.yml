@@ -4,7 +4,7 @@ field.formatter.third_party.vidyard:
   mapping:
     vidyard_responsive:
       type: boolean
-      label: 'Use responsive embed code for Vidyard videos'
+      label: 'Use Vidyard v4 player instead of the oEmbed iframe'
 
 # Plugin id is "vidyard", so it does not match media.source.oembed:*.
 # Inherit source_field, thumbnails_directory, and providers from oEmbed.

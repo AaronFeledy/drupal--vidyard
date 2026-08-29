@@ -3,6 +3,7 @@
 namespace Drupal\Tests\vidyard\Kernel;
 
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\KernelTests\KernelTestBase;
@@ -16,7 +17,7 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group vidyard
  */
-class MediaViewAlterTest extends KernelTestBase {
+class MediaViewAlterTest extends KernelTestBase implements TrustedCallbackInterface {
 
   use MediaTypeCreationTrait;
 
@@ -54,6 +55,25 @@ class MediaViewAlterTest extends KernelTestBase {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public static function trustedCallbacks() {
+    return ['dummyLazyBuilder'];
+  }
+
+  /**
+   * No-op lazy builder so phpstan accepts a trusted #lazy_builder callback.
+   *
+   * The alter only needs a lazy builder present so it can unset it.
+   *
+   * @return array
+   *   An empty render array.
+   */
+  public static function dummyLazyBuilder(): array {
+    return [];
+  }
+
+  /**
    * Replaces a field-level lazy builder with the v4 img placeholder.
    */
   public function testRewritesLazyBuilderField(): void {
@@ -62,7 +82,7 @@ class MediaViewAlterTest extends KernelTestBase {
     $build = [
       '#media' => $media,
       $this->fieldName => [
-        '#lazy_builder' => ['intval', ['0']],
+        '#lazy_builder' => [[static::class, 'dummyLazyBuilder'], []],
         '#create_placeholder' => TRUE,
       ],
     ];

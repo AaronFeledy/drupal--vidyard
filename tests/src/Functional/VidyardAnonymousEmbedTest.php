@@ -127,10 +127,9 @@ class VidyardAnonymousEmbedTest extends BrowserTestBase {
     $assert->pageTextContains('After embed.');
     $assert->elementNotExists('css', 'form.user-login-form');
     $assert->elementExists('css', 'img.vidyard-player-embed[data-uuid="abc123xyz"][data-v="4"]');
-
-    $html = $this->getSession()->getPage()->getContent();
-    $this->assertStringContainsString('vidyard/embed-v4', $html);
-    $this->assertStringContainsString('play.vidyard.com/embed/v4.js', $html);
+    // embed-v4 is an external header script; Drupal prints the src, not the
+    // library id. Do not fetch play.vidyard.com — the tag is the contract.
+    $assert->elementExists('css', 'script[src="https://play.vidyard.com/embed/v4.js"]');
     $this->assertStringNotContainsString('user/login', $this->getSession()->getCurrentUrl());
   }
 

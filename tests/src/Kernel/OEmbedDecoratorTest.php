@@ -59,7 +59,9 @@ class OEmbedDecoratorTest extends KernelTestBase {
     $this->setOfficialProviderInRegistry(TRUE);
 
     $fetcher = $this->container->get('media.oembed.resource_fetcher');
-    $resource = $fetcher->fetchResource('https://api.vidyard.com/dashboard/v1.1/oembed?url=https://play.vidyard.com/abc123XYZ');
+    $resource = $fetcher->fetchResource(
+      'https://api.vidyard.com/dashboard/v1.1/oembed?url=https://play.vidyard.com/abc123XYZ',
+    );
 
     $this->assertSame('https://play.vidyard.com/abc123XYZ.jpg', $resource->getThumbnailUrl()->getUri());
     $this->assertSame(480, $resource->getThumbnailWidth());

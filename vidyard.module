@@ -100,32 +100,37 @@ function vidyard_media_view_alter(array &$build, EntityInterface $entity, Entity
       continue;
     }
 
-    $build['#attached']['library'][] = 'vidyard/embed-v4';
+    $replacements = [];
+    foreach ($entity->get($name) as $delta => $item) {
+      $vidyard_id = vidyard_get_id(vidyard_field_item_url($item));
+      if ($vidyard_id) {
+        $replacements[$delta] = vidyard_v4_player_element($vidyard_id);
+      }
+    }
+    if (!$replacements) {
+      continue;
+    }
 
+    // A field-level lazy builder cannot have children. Only expand it when
+    // every item is a Vidyard URL; otherwise YouTube/Vimeo siblings would
+    // disappear (2.x left non-Vidyard deltas as core's iframe).
     if (!isset($build[$name]) || !is_array($build[$name])) {
       $build[$name] = [];
     }
-    // A field-level lazy builder cannot have children; drop it so the
-    // placeholder we add below is what actually renders. Also drop any
-    // already-printed markup so a nested iframe/theme wrapper is not kept.
+    $mixed = count($replacements) < $entity->get($name)->count();
+    if ($mixed && isset($build[$name]['#lazy_builder'])) {
+      continue;
+    }
+
+    $build['#attached']['library'][] = 'vidyard/embed-v4';
     unset(
       $build[$name]['#lazy_builder'],
       $build[$name]['#create_placeholder'],
       $build[$name]['#markup'],
       $build[$name]['#printed'],
     );
-    foreach (array_keys($build[$name]) as $key) {
-      if (is_numeric($key)) {
-        unset($build[$name][$key]);
-      }
-    }
-
-    foreach ($entity->get($name) as $delta => $item) {
-      $vidyard_id = vidyard_get_id(vidyard_field_item_url($item));
-      if (!$vidyard_id) {
-        continue;
-      }
-      $build[$name][$delta] = vidyard_v4_player_element($vidyard_id);
+    foreach ($replacements as $delta => $element) {
+      $build[$name][$delta] = $element;
     }
     break;
   }
@@ -160,8 +165,8 @@ function vidyard_v4_player_element($vidyard_id) {
 /**
  * Returns a raw URL from a source-field item.
  *
- * getString() can be a label or empty after oEmbed processing; prefer the
- * stored uri/value properties used by string and link items.
+ * Prefer the stored uri/value properties used by string and link items.
+ * The getString() method can be a label or empty after oEmbed processing.
  *
  * @param \Drupal\Core\Field\FieldItemInterface $item
  *   A field item.

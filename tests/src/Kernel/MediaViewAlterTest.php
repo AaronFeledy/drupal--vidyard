@@ -115,6 +115,36 @@ class MediaViewAlterTest extends KernelTestBase {
   }
 
   /**
+   * Leaves non-Vidyard deltas as the core oEmbed output.
+   */
+  public function testLeavesNonVidyardDeltas(): void {
+    [$media, $display] = $this->createPlayerMediaAndDisplay();
+
+    $youtube = [
+      '#type' => 'html_tag',
+      '#tag' => 'iframe',
+      '#attributes' => ['src' => 'https://example.com/media/oembed?url=youtube'],
+    ];
+    $build = [
+      '#media' => $media,
+      $this->fieldName => [
+        0 => [
+          '#theme' => 'media_oembed_iframe',
+          'iframe' => [
+            '#type' => 'html_tag',
+            '#tag' => 'iframe',
+          ],
+        ],
+        1 => $youtube,
+      ],
+    ];
+    vidyard_media_view_alter($build, $media, $display);
+
+    $this->assertV4Placeholder($build[$this->fieldName][0]);
+    $this->assertSame($youtube, $build[$this->fieldName][1]);
+  }
+
+  /**
    * Canonical full mode falls back to the saved default display.
    *
    * If this failed, a hand-built default display would not be the one

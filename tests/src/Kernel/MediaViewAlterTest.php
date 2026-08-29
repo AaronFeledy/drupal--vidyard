@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\vidyard\Kernel;
 
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\KernelTests\KernelTestBase;
@@ -111,6 +112,22 @@ class MediaViewAlterTest extends KernelTestBase {
 
     $this->assertV4Placeholder($build[$this->fieldName][0]);
     $this->assertArrayNotHasKey('iframe', $build[$this->fieldName][0]);
+  }
+
+  /**
+   * Canonical full mode falls back to the saved default display.
+   *
+   * If this failed, a hand-built default display would not be the one
+   * hook_media_view_alter() sees on $media->toUrl().
+   */
+  public function testCollectRenderDisplayFullFallsBackToDefault(): void {
+    [$media] = $this->createPlayerMediaAndDisplay();
+    $this->assertNull(EntityViewDisplay::load('media.vidyard_player.full'));
+
+    $collected = EntityViewDisplay::collectRenderDisplay($media, 'full');
+    $component = $collected->getComponent($this->fieldName);
+    $this->assertSame('oembed', $component['type']);
+    $this->assertNotEmpty($component['third_party_settings']['vidyard']['vidyard_responsive'] ?? NULL);
   }
 
   /**

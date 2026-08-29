@@ -143,18 +143,9 @@ class VidyardMediaTest extends BrowserTestBase {
     ]);
     $field_name = $media_type->getSource()->getSourceFieldDefinition($media_type)->getName();
 
-    $display = \Drupal::service('entity_display.repository')
-      ->getViewDisplay('media', 'vidyard_player', 'default');
-    $display->setComponent($field_name, [
-      'type' => 'oembed',
-      'label' => 'hidden',
-      'third_party_settings' => [
-        'vidyard' => [
-          'vidyard_responsive' => TRUE,
-        ],
-      ],
-    ]);
-    $display->save();
+    // Canonical media is _entity_view media.full. Configure both full and
+    // default so collectRenderDisplay cannot pick a mode without the setting.
+    $this->enableResponsiveOembed('vidyard_player', $field_name);
 
     $media = Media::create([
       'bundle' => 'vidyard_player',
@@ -174,6 +165,33 @@ class VidyardMediaTest extends BrowserTestBase {
     $this->assertSession()->elementExists('css', 'img.vidyard-player-embed');
     $this->assertSession()->elementAttributeContains('css', 'img.vidyard-player-embed', 'data-uuid', 'abc123XYZ');
     $this->assertSession()->elementAttributeContains('css', 'img.vidyard-player-embed', 'data-v', '4');
+  }
+
+  /**
+   * Enables the oEmbed formatter and vidyard_responsive on view modes.
+   *
+   * @param string $bundle
+   *   The media type ID.
+   * @param string $field_name
+   *   The source field name.
+   * @param string[] $view_modes
+   *   View modes to configure. Canonical uses full.
+   */
+  protected function enableResponsiveOembed($bundle, $field_name, array $view_modes = ['default', 'full']) {
+    $repository = $this->container->get('entity_display.repository');
+    foreach ($view_modes as $view_mode) {
+      $display = $repository->getViewDisplay('media', $bundle, $view_mode);
+      $display->setComponent($field_name, [
+        'type' => 'oembed',
+        'label' => 'hidden',
+        'third_party_settings' => [
+          'vidyard' => [
+            'vidyard_responsive' => TRUE,
+          ],
+        ],
+      ]);
+      $display->save();
+    }
   }
 
 }

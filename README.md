@@ -39,7 +39,7 @@ composer install --working-dir=.dev
 ## Tests and CI
 
 - **Unit:** UUID / URL parsing (`play.`, `share.`, `embed.`, `*.hubs.`, nested `a.b.vidyard.com`).
-- **Kernel:** composed `ResourceFetcher` and `ProviderRepository` construct on Media 10.4+/11; thumbnail synthesis; official oembed.com Vidyard is not shadowed.
+- **Kernel:** composed `ResourceFetcher` and `ProviderRepository` construct on Media 10.4+/11; thumbnail synthesis; official oembed.com Vidyard is not shadowed; `vidyard_media_view_alter()` rebuilds the v4 img from the source URL when the field is a lazy builder, empty, or a nested theme element.
 - **Functional:** module enable, Remote Video allow-list, `vidyard_responsive` formatter setting, v4 view alter. oEmbed HTTP is mocked (no live `api.vidyard.com`).
 
 GitLab CI uses the official contrib [`gitlab_templates`](https://git.drupalcode.org/project/gitlab_templates) include (PHPUnit, phpcs, phpstan).

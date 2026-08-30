@@ -2,78 +2,144 @@
 
 namespace Drupal\vidyard\OEmbed;
 
-use Drupal\media\OEmbed\ResourceFetcher;
+use Drupal\Component\Utility\UrlHelper;
+use Drupal\media\OEmbed\Resource;
 use Drupal\media\OEmbed\ResourceFetcherInterface;
-use Drupal\media\OEmbed\ProviderRepositoryInterface;
-use Drupal\Core\Cache\CacheBackendInterface;
-use GuzzleHttp\ClientInterface;
+use Drupal\vidyard\VidyardUuid;
 
 /**
- * Fetches and caches oEmbed resources.
- */
-
-/**
- * Class for customizing the Media oEmbed resource fetcher.
+ * Decorates Media's oEmbed resource fetcher to synthesize Vidyard thumbnails.
  *
- * Decorates the Media oEmbed ResourceFetcher with createResource() modified to
- * add missing thumbnail information when creating the resource.
+ * Vidyard's oEmbed responses often omit thumbnail_url. Media needs a thumbnail
+ * when creating media entities, so this decorator adds
+ * https://play.vidyard.com/{uuid}.jpg when the inner fetcher returns a
+ * thumbnail-less Vidyard resource.
  *
- * @package Drupal\vidyard\OEmbed
+ * Implemented by composition (not subclassing ResourceFetcher) so core
+ * constructor changes — such as the $timeout argument added in 10.4 — cannot
+ * fatal this module.
  */
-class VidyardResourceFetcher extends ResourceFetcher {
+class VidyardResourceFetcher implements ResourceFetcherInterface {
 
   /**
-   * @inheritdoc
-   */
-  public function __construct(ResourceFetcherInterface $inner_service, ClientInterface $http_client, ProviderRepositoryInterface $providers, CacheBackendInterface $cache_backend) {
-    $this->innerService = $inner_service;
-    parent::__construct($http_client, $providers, $cache_backend);
-  }
-
-  /**
-   * Creates a Resource object from raw resource data and adds missing thumbnail
-   * information.
+   * Constructs a VidyardResourceFetcher.
    *
-   * @see \Drupal\media\OEmbed\ResourceFetcher::createResource()
+   * @param \Drupal\media\OEmbed\ResourceFetcherInterface $inner
+   *   The decorated resource fetcher.
    */
-  protected function createResource(array $data, $url) {
+  public function __construct(
+    protected ResourceFetcherInterface $inner,
+  ) {}
 
-    // Vidyard's oEmbed implementation does not return the URL to the video thumbnail.
-    // Here we parse the oEmbed resource url and extract the Vidyard video id so we can
-    // use it to cobble together a thumbnail URL.
-    $query_string = parse_url($url, PHP_URL_QUERY);
-    parse_str($query_string, $query_values);
+  /**
+   * {@inheritdoc}
+   */
+  public function fetchResource($url) {
+    $resource = $this->inner->fetchResource(self::ensureJsonFormat($url));
 
-    $video_id = $this->getIdFromUrl($query_values['url']);
-
-    if ($video_id) {
-      // The thumbnail dimensions are required when saving the resource. Since we
-      // don't have that info yet, just use the video dimensions that were
-      // returned with the oEmbed query result.
-      $data += [
-        'thumbnail_url' => sprintf("https://play.vidyard.com/%s.jpg", $video_id),
-        'thumbnail_width' => $data['width'],
-        'thumbnail_height' => $data['height'],
-      ];
+    if ($resource->getThumbnailUrl()) {
+      return $resource;
     }
 
-    return $this->innerService->createResource($data, $url);
+    $provider = $resource->getProvider();
+    if ($provider && $provider->getName() !== 'Vidyard') {
+      return $resource;
+    }
+
+    $video_id = VidyardUuid::fromUrl($url);
+    if (!$video_id) {
+      return $resource;
+    }
+
+    return $this->withSynthesizedThumbnail($resource, $video_id);
   }
 
   /**
-   * Get the Vidyard video ID from the video URL.
+   * Rebuilds a resource with a synthesized Vidyard thumbnail.
+   *
+   * @param \Drupal\media\OEmbed\Resource $resource
+   *   The resource returned by the inner fetcher.
+   * @param string $video_id
+   *   The Vidyard player UUID.
+   *
+   * @return \Drupal\media\OEmbed\Resource
+   *   A new resource of the same type, with thumbnail metadata added.
+   */
+  protected function withSynthesizedThumbnail(Resource $resource, string $video_id): Resource {
+    $width = $resource->getWidth() ?: 480;
+    $height = $resource->getHeight() ?: 270;
+    $author_url = $resource->getAuthorUrl();
+
+    $arguments = [
+      $resource->getHtml(),
+      $resource->getWidth(),
+      $resource->getHeight(),
+      $resource->getProvider(),
+      $resource->getTitle(),
+      $resource->getAuthorName(),
+      $author_url ? $author_url->getUri() : NULL,
+      NULL,
+      sprintf('https://play.vidyard.com/%s.jpg', $video_id),
+      $width,
+      $height,
+    ];
+
+    return match ($resource->getType()) {
+      Resource::TYPE_VIDEO => Resource::video(...$arguments),
+      Resource::TYPE_RICH => Resource::rich(...$arguments),
+      default => $resource,
+    };
+  }
+
+  /**
+   * Adds format=json to a parsed Vidyard oEmbed resource URL.
+   *
+   * Vidyard's v1.1 endpoint has no {format} token, so core Endpoint never
+   * appends a format. Without format=json the API returns HTTP 406.
+   *
+   * @param array $parsed_url
+   *   A parsed URL from UrlHelper::parse() or hook_oembed_resource_url_alter().
+   */
+  public static function alterResourceUrl(array &$parsed_url): void {
+    $path = $parsed_url['path'] ?? '';
+    if (!self::isVidyardOembedEndpoint($path)) {
+      return;
+    }
+    if (empty($parsed_url['query']['format'])) {
+      $parsed_url['query']['format'] = 'json';
+    }
+  }
+
+  /**
+   * Ensures a Vidyard oEmbed URL includes format=json.
    *
    * @param string $url
-   *   The URL for the Vidyard video.
+   *   A resource URL, possibly already containing query parameters.
    *
-   * @return mixed
-   *   Returns a string containing the video id or FALSE if and ID is not found.
+   * @return string
+   *   The URL with format=json when this is a Vidyard oEmbed endpoint.
    */
-  public static function getIdFromUrl($url) {
-    $reg = "/(http(s?):)?\/\/[a-zA-Z0-9]+\.vidyard.com\/(?:share|watch)?(\/)?(?<id>[a-zA-Z0-9_-]+)/";
-    preg_match($reg, $url, $matches);
+  public static function ensureJsonFormat($url): string {
+    if (!is_string($url) || !self::isVidyardOembedEndpoint($url)) {
+      return $url;
+    }
+    $parsed = UrlHelper::parse($url);
+    self::alterResourceUrl($parsed);
+    $query = UrlHelper::buildQuery($parsed['query'] ?? []);
+    return $parsed['path'] . ($query !== '' ? '?' . $query : '');
+  }
 
-    return isset($matches['id']) ? $matches['id'] : FALSE;
+  /**
+   * Whether $url is Vidyard's dashboard oEmbed endpoint.
+   *
+   * @param string $url
+   *   A full URL or UrlHelper path (scheme + host + path).
+   *
+   * @return bool
+   *   TRUE if this is api.vidyard.com …/oembed.
+   */
+  protected static function isVidyardOembedEndpoint(string $url): bool {
+    return (bool) preg_match('#(?:^|://)api\.vidyard\.com/.+oembed#i', $url);
   }
 
 }

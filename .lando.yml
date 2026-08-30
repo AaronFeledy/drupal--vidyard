@@ -1,0 +1,52 @@
+name: vidyard
+recipe: drupal11
+config:
+  php: '8.3'
+  composer_version: '2-latest'
+  via: apache:2.4
+  webroot: .dev/web
+  database: mysql:8.0
+  xdebug: false
+
+# This repository is the contrib module, not a Drupal site. Lando generates a
+# gitignored test site under .dev/ and Composer path-installs this module at
+# web/modules/contrib/vidyard.
+services:
+  appserver:
+    overrides:
+      environment:
+        SIMPLETEST_BASE_URL: 'http://vidyard.lndo.site'
+        SIMPLETEST_DB: 'mysql://drupal11:drupal11@database/drupal11'
+        BROWSERTEST_OUTPUT_BASE_URL: 'http://vidyard.lndo.site'
+        SYMFONY_DEPRECATIONS_HELPER: 'disabled'
+    build:
+      - composer install --working-dir=/app/.dev --no-interaction --prefer-dist
+    run:
+      - mkdir -p /app/.dev/web/sites/simpletest/browser_output
+      - |
+        if [ ! -f /app/.dev/web/sites/default/settings.php ]; then
+          /app/.dev/vendor/bin/drush site:install standard \
+            --root=/app/.dev/web \
+            --db-url=mysql://drupal11:drupal11@database/drupal11 \
+            --account-name=admin \
+            --account-pass=admin \
+            --site-name=Vidyard \
+            --yes
+          /app/.dev/vendor/bin/drush --root=/app/.dev/web pm:enable media vidyard --yes
+        fi
+
+tooling:
+  phpunit:
+    service: appserver
+    description: Run the Vidyard module PHPUnit suite
+    cmd: /app/.dev/vendor/bin/phpunit -c /app/.dev/phpunit.xml.dist
+  test:
+    service: appserver
+    description: Run the Vidyard module PHPUnit suite
+    cmd: /app/.dev/vendor/bin/phpunit -c /app/.dev/phpunit.xml.dist
+  drush:
+    service: appserver
+    cmd: /app/.dev/vendor/bin/drush --root=/app/.dev/web
+  composer:
+    service: appserver
+    cmd: composer --working-dir=/app/.dev

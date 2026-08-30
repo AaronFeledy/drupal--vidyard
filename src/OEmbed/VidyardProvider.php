@@ -2,64 +2,86 @@
 
 namespace Drupal\vidyard\OEmbed;
 
-use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
-use Drupal\Core\Logger\LoggerChannelFactoryInterface;
-use Drupal\media\OEmbed\ProviderRepository;
-use Drupal\media\OEmbed\ProviderRepositoryInterface;
 use Drupal\media\OEmbed\Provider;
-use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Core\Cache\CacheBackendInterface;
-use Drupal\Core\Config\ConfigFactoryInterface;
-use GuzzleHttp\ClientInterface;
+use Drupal\media\OEmbed\ProviderRepositoryInterface;
 
 /**
- * Class for customizing the oEmbed provider repository.
+ * Decorates the oEmbed provider repository to ensure Vidyard is available.
  *
- * Decorates the Media oEmbed ProviderRepository with getAll() modified to add
- * Vidyard as an available oEmbed provider.
+ * The oembed.com registry already ships an official Vidyard provider that
+ * points at the v1.1 / v4 endpoint. This decorator leaves that entry alone
+ * when present and only injects a fallback definition when the remote
+ * registry is missing Vidyard (offline, stale cache, or an older
+ * providers.json).
  *
- * @package Drupal\vidyard\OEmbed
+ * Implemented by composition so core ProviderRepository constructor changes
+ * cannot fatal this module.
  */
-class VidyardProvider extends ProviderRepository {
+class VidyardProvider implements ProviderRepositoryInterface {
 
   /**
-   * @inheritdoc
+   * Official Vidyard oEmbed endpoint (responsive v1.1 / v4 embed code).
+   *
+   * @see https://oembed.com/providers.json
+   * @see https://developer.vidyard.com/apidoc/oembed/show_v1_1.html
    */
-  public function __construct(ProviderRepositoryInterface $inner_service, ClientInterface $http_client, ConfigFactoryInterface $config_factory, TimeInterface $time, KeyValueFactoryInterface $key_value_factory,  LoggerChannelFactoryInterface $logger_factory) {
-    $this->innerService = $inner_service;
-    parent::__construct($http_client, $config_factory, $time, $key_value_factory, $logger_factory);
+  public const FALLBACK_ENDPOINT = 'https://api.vidyard.com/dashboard/v1.1/oembed';
+
+  /**
+   * Constructs a VidyardProvider.
+   *
+   * @param \Drupal\media\OEmbed\ProviderRepositoryInterface $inner
+   *   The decorated provider repository.
+   */
+  public function __construct(
+    protected ProviderRepositoryInterface $inner,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getAll() {
+    $providers = $this->inner->getAll();
+
+    if (!isset($providers['Vidyard'])) {
+      $providers['Vidyard'] = $this->createFallbackProvider();
+    }
+
+    return $providers;
   }
 
   /**
-   * Gets the list of available oEmbed providers and adds Vidyard as a provider.
-   *
-   * @see \Drupal\media\OEmbed\ProviderRepository::getAll()
+   * {@inheritdoc}
    */
-  public function getAll() {
+  public function get($provider_name) {
+    $providers = $this->getAll();
 
-    $keyed_providers = $this->innerService->getAll();
+    if (!isset($providers[$provider_name])) {
+      throw new \InvalidArgumentException("Unknown provider '$provider_name'");
+    }
 
-    $provider_definition = [
-      'provider_name' => 'Vidyard',
-      'provider_url' => 'https://www.vidyard.com/',
-      'endpoints' => [
-        [
-          'url' => 'https://api.vidyard.com/dashboard/v1/oembed.{format}',
-          'schemes' => [
-            'http(s)://embed.vidyard.com/share/*',
-            'http(s)://play.vidyard.com/*',
-            'http(s)://*.hubs.vidyard.com/watch/*',
-            'http(s)://share.vidyard.com/watch/*',
-          ],
-          'formats' => ['json'],
+    return $providers[$provider_name];
+  }
+
+  /**
+   * Builds a Vidyard provider matching the official oembed.com definition.
+   *
+   * @return \Drupal\media\OEmbed\Provider
+   *   Fallback provider using the v1.1 endpoint, not the legacy v1 URL.
+   */
+  protected function createFallbackProvider(): Provider {
+    return new Provider('Vidyard', 'https://vidyard.com', [
+      [
+        'url' => self::FALLBACK_ENDPOINT,
+        'schemes' => [
+          'http://*.vidyard.com/*',
+          'https://*.vidyard.com/*',
+          'http://*.hubs.vidyard.com/*',
+          'https://*.hubs.vidyard.com/*',
         ],
+        'formats' => ['json'],
       ],
-    ];
-
-    $provider['Vidyard'] = new Provider($provider_definition['provider_name'], $provider_definition['provider_url'], $provider_definition['endpoints']);
-
-    return $provider + $keyed_providers;
-
+    ]);
   }
 
 }

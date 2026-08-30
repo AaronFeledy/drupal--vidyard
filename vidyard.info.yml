@@ -1,8 +1,7 @@
-name: 'Vidyard'
+name: Vidyard
 type: module
 description: 'A Media source and oEmbed provider for the Vidyard video platform.'
-core: 8.x
-package: 'Media'
-core_version_requirement: ^8 || ^9 | ^10
+package: Media
+core_version_requirement: ^10.4 || ^11
 dependencies:
-  - drupal:media (>=8.6.0)
+  - drupal:media

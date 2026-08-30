@@ -1,4 +1,7 @@
 services:
+  Drupal\vidyard\Hook\VidyardHooks:
+    autowire: true
+
   vidyard.oembed.vidyard_provider:
     class: Drupal\vidyard\OEmbed\VidyardProvider
     decorates: media.oembed.provider_repository

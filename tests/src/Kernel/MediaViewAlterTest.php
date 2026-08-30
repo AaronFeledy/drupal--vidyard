@@ -7,9 +7,10 @@ use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\vidyard\Hook\VidyardHooks;
 
 /**
- * Tests vidyard_media_view_alter() against 10.4+/11 oEmbed field builds.
+ * Tests hook_media_view_alter() against 10.4+/11 oEmbed field builds.
  *
  * Core's oEmbed formatter still *intends* an html_tag iframe, but the field
  * item is often missing (ResourceException), a lazy builder, or a nested
@@ -86,7 +87,7 @@ class MediaViewAlterTest extends KernelTestBase implements TrustedCallbackInterf
         '#create_placeholder' => TRUE,
       ],
     ];
-    vidyard_media_view_alter($build, $media, $display);
+    $this->invokeMediaViewAlter($build, $media, $display);
 
     $this->assertV4Placeholder($build[$this->fieldName][0]);
     $this->assertArrayNotHasKey('#lazy_builder', $build[$this->fieldName]);
@@ -103,7 +104,7 @@ class MediaViewAlterTest extends KernelTestBase implements TrustedCallbackInterf
       '#media' => $media,
       $this->fieldName => [],
     ];
-    vidyard_media_view_alter($build, $media, $display);
+    $this->invokeMediaViewAlter($build, $media, $display);
 
     $this->assertV4Placeholder($build[$this->fieldName][0]);
   }
@@ -128,7 +129,7 @@ class MediaViewAlterTest extends KernelTestBase implements TrustedCallbackInterf
         ],
       ],
     ];
-    vidyard_media_view_alter($build, $media, $display);
+    $this->invokeMediaViewAlter($build, $media, $display);
 
     $this->assertV4Placeholder($build[$this->fieldName][0]);
     $this->assertArrayNotHasKey('iframe', $build[$this->fieldName][0]);
@@ -158,7 +159,7 @@ class MediaViewAlterTest extends KernelTestBase implements TrustedCallbackInterf
         1 => $youtube,
       ],
     ];
-    vidyard_media_view_alter($build, $media, $display);
+    $this->invokeMediaViewAlter($build, $media, $display);
 
     $this->assertV4Placeholder($build[$this->fieldName][0]);
     $this->assertSame($youtube, $build[$this->fieldName][1]);
@@ -214,6 +215,20 @@ class MediaViewAlterTest extends KernelTestBase implements TrustedCallbackInterf
     $media->save();
 
     return [$media, $display];
+  }
+
+  /**
+   * Invokes this module's media view alter implementation.
+   *
+   * @param array $build
+   *   The media entity render array.
+   * @param \Drupal\media\Entity\Media $media
+   *   The media entity.
+   * @param \Drupal\Core\Entity\Entity\EntityViewDisplay $display
+   *   The view display.
+   */
+  protected function invokeMediaViewAlter(array &$build, Media $media, EntityViewDisplay $display): void {
+    $this->container->get(VidyardHooks::class)->mediaViewAlter($build, $media, $display);
   }
 
   /**

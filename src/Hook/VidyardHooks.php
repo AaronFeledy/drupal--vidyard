@@ -187,7 +187,7 @@ class VidyardHooks {
   }
 
   /**
-   * Builds the v4 img placeholder Vidyard's embed script replaces with a player.
+   * Builds the v4 img placeholder replaced by the Vidyard player script.
    *
    * @param string $vidyard_id
    *   The Vidyard player UUID.
